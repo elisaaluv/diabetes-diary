@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Дневник диабета</title>
+<meta name="claude:search" content="Прототип веб-приложения «Дневник диабета»: запись приёмов пищи, уровня глюкозы и доз инсулина за день. Автоматически считает углеводы, хлебные единицы (ХЕ) и справочную дозу. Есть вкладки с дневником, списком продуктов и настройками; данные тестовые.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f2ee;--card:#fff;--ink:#1c1c1e;--mut:#7a7a80;--line:#dedbd5;--row:#f5f4f1;--blue:#1d5fa8;--bluebg:#e3eefb;--amber:#fdeed6;--amberink:#8a5a12;--ins:#ebe9fb;--insink:#4b3fb0;--btn:#222;--btnink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161616;--card:#222;--ink:#f1f0ee;--mut:#9b9aa0;--line:#3a3a3d;--row:#2b2b2d;--blue:#8ec1f5;--bluebg:#1f3248;--amber:#4a3716;--amberink:#f2c679;--ins:#2c2a4d;--insink:#b9b1ff;--btn:#f1f0ee;--btnink:#161616}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+header{display:flex;align-items:center;gap:28px;padding:16px 28px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:22px;margin:0;font-weight:800}
+nav{display:flex;gap:22px;flex:1}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 0;font:inherit;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--blue);font-weight:700;border-color:var(--blue)}
+.user{display:flex;align-items:center;gap:10px;color:var(--mut)}
+.ava{width:38px;height:38px;border-radius:50%;background:var(--bluebg);color:var(--blue);display:grid;place-items:center;font-weight:700;font-size:13px}
+main{max-width:1180px;margin:0 auto;padding:22px;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start}
+.col{display:grid;gap:20px}
+.card{background:var(--card);border-radius:16px;padding:24px;border:1px solid var(--line)}
+h2{margin:0 0 16px;font-size:18px}
+label{display:block;font-size:13px;color:var(--mut);margin:0 0 5px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:42px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.add{display:grid;grid-template-columns:1fr 130px auto;gap:10px;margin:10px 0 14px}
+.item{display:flex;align-items:center;gap:10px;background:var(--row);border-radius:8px;padding:10px 14px;margin-bottom:8px}
+.item span:first-child{flex:1}
+.item .w{color:var(--mut)}
+.x{background:none;border:0;color:var(--mut);font-size:18px;cursor:pointer;padding:0 4px}
+.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:0 22px;min-height:42px;cursor:pointer}
+.btn.pri{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:700;padding:0 24px;min-height:46px;border-radius:14px}
+.calc{background:var(--bluebg);color:var(--blue);border-radius:10px;padding:16px;margin:0 0 18px}
+.dose{display:grid;grid-template-columns:1fr 110px;gap:10px}
+.unit{position:relative}
+.unit input{padding-right:52px}
+.unit i{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--mut);font-size:13px;pointer-events:none}
+.right{text-align:right;margin-top:16px}
+.dayhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.dayhead h2{margin:0}
+.dayhead input{width:auto;min-height:36px;padding:6px 10px}
+.entry{background:var(--row);border-radius:12px;padding:14px 16px;margin-bottom:10px}
+.entry .top{display:flex;justify-content:space-between;align-items:center}
+.entry b{font-size:17px}
+.pill{border-radius:999px;padding:3px 12px;font-size:13px;background:var(--amber);color:var(--amberink)}
+.pill.ins{background:var(--ins);color:var(--insink);border-radius:8px;padding:2px 10px;display:inline-block;margin-top:6px}
+.pill.bad{background:#fbdada;color:#9b1c1c}
+.note{color:var(--mut);font-size:13px;margin-top:4px}
+.empty{color:var(--mut);padding:10px 0}
+.tr{display:flex;align-items:center;gap:8px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+.wide{grid-column:1/-1}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--btn);color:var(--btnink);padding:10px 18px;border-radius:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+.hide{display:none!important}
+.auth-wrap{max-width:440px;margin:48px auto;padding:0 16px}
+.auth-tabs{display:flex;gap:12px;margin-bottom:18px}
+.auth-tabs button{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--row);color:var(--ink);font:inherit;cursor:pointer}
+.auth-tabs button.on{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:700}
+.field{margin-bottom:12px}
+.logout-btn{background:none;border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer}
+.logout-btn:hover{color:var(--ink)}
+@media (max-width:820px){main{grid-template-columns:1fr;padding:14px}header{padding:12px 16px;gap:12px}.card{padding:18px}.add{grid-template-columns:1fr 100px}.add .btn{grid-column:1/-1}.g2{grid-template-columns:1fr}.user span{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Дневник диабета</h1>
+  <nav id="appNav" class="hide">
+    <button class="on" data-tab="diary">Дневник</button>
+    <button data-tab="products">Продукты</button>
+    <button data-tab="settings">Настройки</button>
+  </nav>
+  <div class="user" id="userBox" style="margin-left:auto">
+    <span id="userName">Гость</span>
+    <div class="ava" id="userAva">?</div>
+    <button class="logout-btn hide" id="logoutBtn" type="button">Выйти</button>
+  </div>
+</header>
+
+<section class="auth-wrap" id="authScreen">
+  <div class="card">
+    <div class="auth-tabs">
+      <button type="button" class="on" id="tabLogin">Вход</button>
+      <button type="button" id="tabRegister">Регистрация</button>
+    </div>
+
+    <form id="loginForm">
+      <h2>Вход в аккаунт</h2>
+      <div class="field"><label for="loginEmail">Email</label><input id="loginEmail" type="email" required placeholder="user@example.com"></div>
+      <div class="field"><label for="loginPass">Пароль</label><input id="loginPass" type="password" required placeholder="••••••••"></div>
+      <div class="right"><button class="btn pri" type="submit">Войти</button></div>
+    </form>
+
+    <form id="registerForm" class="hide">
+      <h2>Создать аккаунт</h2>
+      <div class="field"><label for="regName">Имя</label><input id="regName" type="text" required placeholder="Анна"></div>
+      <div class="field"><label for="regEmail">Email</label><input id="regEmail" type="email" required placeholder="anna@example.com"></div>
+      <div class="field"><label for="regPass">Пароль (от 4 символов)</label><input id="regPass" type="password" minlength="4" required placeholder="••••••••"></div>
+      <div class="right"><button class="btn pri" type="submit">Зарегистрироваться</button></div>
+    </form>
+  </div>
+</section>
+
+<main id="diary" class="hide">
+  <section class="card">
+    <h2>Новая запись</h2>
+    <div class="g2">
+      <div><label for="dt">Дата и время</label><input id="dt" type="datetime-local"></div>
+      <div><label for="meal">Приём пищи</label>
+        <select id="meal"><option>Завтрак</option><option>Обед</option><option>Ужин</option><option>Перекус</option></select></div>
+    </div>
+    <label>Что съели</label>
+    <div id="items"></div>
+    <div class="add">
+      <select id="prod" aria-label="Продукт"></select>
+      <input id="grams" type="number" min="1" inputmode="numeric" placeholder="граммы" aria-label="Граммы">
+      <button class="btn" id="addBtn" type="button">Добавить</button>
+    </div>
+    <div class="calc" id="calc"></div>
+    <div class="g2">
+      <div><label for="glu">Глюкоза</label><div class="unit"><input id="glu" type="number" step="0.1" min="0" inputmode="decimal"><i>ммоль/л</i></div></div>
+      <div><label for="med">Лекарство и доза</label>
+        <div class="dose"><select id="med"><option value="">нет</option></select>
+        <div class="unit"><input id="medDose" type="number" step="0.5" min="0" inputmode="decimal" aria-label="Доза"><i>ед.</i></div></div></div>
+    </div>
+    <label for="note">Заметка</label>
+    <input id="note" type="text" placeholder="Например: новая овсянка, самочувствие хорошее">
+    <div class="right"><button class="btn pri" id="save" type="button">Сохранить запись</button></div>
+  </section>
+
+  <div class="col">
+    <section class="card">
+      <div class="dayhead"><h2>Дневник за день</h2><input id="day" type="date" aria-label="День"></div>
+      <div id="list"></div>
+    </section>
+    <section class="card">
+      <h2>Мои коэффициенты</h2>
+      <label for="cpx">Граммов углеводов в 1 ХЕ</label>
+      <input id="cpx" type="number" min="1" step="0.5" value="12" style="margin-bottom:12px">
+      <label for="ipx">Единиц инсулина на 1 ХЕ</label>
+      <input id="ipx" type="number" min="0" step="0.1" value="1.5">
+    </section>
+  </div>
+</main>
+
+<main id="products" class="hide">
+  <section class="card wide">
+    <h2>Продукты</h2>
+    <div style="overflow-x:auto"><table><thead><tr><th>Название</th><th>Углеводов на 100 г</th></tr></thead><tbody id="ptable"></tbody></table></div>
+    <div class="add" style="grid-template-columns:1fr 160px auto;margin-top:16px">
+      <input id="pname" type="text" placeholder="Название продукта" aria-label="Название">
+      <input id="pcarb" type="number" min="0" step="0.1" placeholder="углеводы, г" aria-label="Углеводы на 100 г">
+      <button class="btn" id="paddBtn" type="button">Добавить продукт</button>
+    </div>
+  </section>
+</main>
+
+<main id="settings" class="hide">
+  <section class="card wide">
+    <h2>Настройки</h2>
+    <div class="g2">
+      <div><label for="lo">Целевая глюкоза, от (ммоль/л)</label><input id="lo" type="number" step="0.1" value="3.9"></div>
+      <div><label for="hi">Целевая глюкоза, до (ммоль/л)</label><input id="hi" type="number" step="0.1" value="10"></div>
+    </div>
+    <p class="note">Значения вне диапазона в дневнике выделяются красным. Коэффициенты ХЕ задаются на вкладке «Дневник».</p>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const API_BASE = 'http://127.0.0.1:8000';
+const TOKEN_KEY = 'diabetes_access_token';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = (n, d=1) => Number(n || 0).toFixed(d).replace('.', ',');
+
+let token = localStorage.getItem(TOKEN_KEY) || '';
+let currentUser = null;
+let products = [];
+let medications = [];
+let entries = [];
+let cart = [];
+let nextLocalId = 1;
+let coeffTimer = null;
+
+function toast(t) {
+  const el = $('toast');
+  el.textContent = t;
+  el.classList.add('on');
+  setTimeout(() => el.classList.remove('on'), 2000);
+}
+
+function setToken(newToken) {
+  token = newToken || '';
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+async function api(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  if (res.status === 401 && path !== '/auth/login' && path !== '/auth/register') {
+    logout(false);
+    throw new Error('Сессия истекла, войдите снова');
+  }
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const err = await res.json();
+      if (err.detail) detail = err.detail;
+    } catch (_) {}
+    throw new Error(detail);
+  }
+  return res.json();
+}
+
+function initialsFromName(name) {
+  if (!name) return '?';
+  const parts = String(name).trim().split(/\s+/);
+  return parts.slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || '?';
+}
+
+function showAuthScreen() {
+  $('authScreen').classList.remove('hide');
+  $('appNav').classList.add('hide');
+  $('logoutBtn').classList.add('hide');
+  $('diary').classList.add('hide');
+  $('products').classList.add('hide');
+  $('settings').classList.add('hide');
+  $('userName').textContent = 'Гость';
+  $('userAva').textContent = '?';
+}
+
+function showAppScreen(user) {
+  currentUser = user;
+  $('userName').textContent = user.full_name || user.email || 'Пользователь';
+  $('userAva').textContent = initialsFromName(user.full_name || user.email);
+  if (user.carb_per_xe_g != null) $('cpx').value = user.carb_per_xe_g;
+  if (user.insulin_per_xe != null) $('ipx').value = user.insulin_per_xe;
+
+  $('authScreen').classList.add('hide');
+  $('appNav').classList.remove('hide');
+  $('logoutBtn').classList.remove('hide');
+
+  document.querySelectorAll('#appNav button').forEach((btn, i) => btn.classList.toggle('on', i === 0));
+  $('diary').classList.remove('hide');
+  $('products').classList.add('hide');
+  $('settings').classList.add('hide');
+}
+
+function logout(showMsg = true) {
+  setToken('');
+  currentUser = null;
+  cart = [];
+  entries = [];
+  showAuthScreen();
+  if (showMsg) toast('Вы вышли из аккаунта');
+}
+
+function carbOfFoodId(foodId) {
+  const p = products.find(item => Number(item.food_id) === Number(foodId));
+  return p ? Number(p.carbs_per_100g || 0) : 0;
+}
+
+function renderProducts() {
+  $('prod').innerHTML = '<option value="">Выберите продукт</option>' +
+    products.map(p => `<option value="${esc(p.food_id)}">${esc(p.name)}</option>`).join('');
+  $('ptable').innerHTML = products.length
+    ? products.map(p => `<tr><td>${esc(p.name)}</td><td>${fmt(p.carbs_per_100g)} г</td></tr>`).join('')
+    : '<tr><td colspan="2" class="empty">Список продуктов пуст</td></tr>';
+}
+
+function renderMedications() {
+  $('med').innerHTML = '<option value="">нет</option>' +
+    medications.map(m => `<option value="${esc(m.medication_id)}">${esc(m.name)}</option>`).join('');
+}
+
+function renderCart() {
+  $('items').innerHTML = cart.map((c, i) =>
+    `<div class="item"><span>${esc(c.name)}</span><span class="w">${c.g} г</span><button class="x" data-i="${i}" aria-label="Убрать ${esc(c.name)}">×</button></div>`
+  ).join('');
+  const carbs = cart.reduce((s, c) => s + carbOfFoodId(c.food_id) * c.g / 100, 0);
+  const cpx = parseFloat($('cpx').value) || 12;
+  const ipx = parseFloat($('ipx').value) || 0;
+  const xe = carbs / cpx;
+  $('calc').innerHTML = `Углеводы: <b>${fmt(carbs)} г</b> · ХЕ: <b>${fmt(xe)}</b> · Доза: <b>${fmt(xe * ipx)} ед.</b> (справочно)`;
+  return { carbs, xe, dose: xe * ipx };
+}
+
+function normalizeEntry(row, idx) {
+  const rawDt = String(row.eaten_at || row.event_time || row.measured_at || row.dt || '');
+  const dt = rawDt.slice(0, 16);
+  const time = row['Время'] || (rawDt.length >= 16 ? rawDt.slice(11, 16) : '');
+  const gluRaw = row['Глюкоза, ммоль/л'] ?? row.value_mmol ?? row.glu ?? '';
+  const glu = gluRaw === null || gluRaw === '' ? '' : Number(gluRaw);
+  const mealText = row['Приём пищи'] || row.meal_type || row.meal || '';
+  const medText = row['Лекарства'] || row.med || '';
+  const noteText = row['Заметка'] || row.note || row.text || '';
+  return {
+    id: row.meal_id ?? row.measurement_id ?? row.id ?? `local-${idx}-${nextLocalId++}`,
+    dt,
+    time,
+    mealText,
+    glu,
+    medText,
+    noteText,
+  };
+}
+
+function renderList() {
+  const lo = parseFloat($('lo').value);
+  const hi = parseFloat($('hi').value);
+  $('list').innerHTML = entries.length ? entries.map(e => {
+    const hasGlu = e.glu !== '' && !Number.isNaN(e.glu);
+    const bad = hasGlu && ((Number.isFinite(lo) && e.glu < lo) || (Number.isFinite(hi) && e.glu > hi));
+    return `<div class="entry">
+      <div class="top">
+        <b>${esc(e.time || e.dt.slice(11))}</b>
+        <span class="tr">
+          ${hasGlu ? `<span class="pill${bad ? ' bad' : ''}">${fmt(e.glu)} ммоль/л</span>` : ''}
+        </span>
+      </div>
+      ${e.mealText ? `<div>${esc(e.mealText)}</div>` : ''}
+      ${e.medText ? `<span class="pill ins">${esc(e.medText)}</span>` : ''}
+      ${e.noteText ? `<div class="note">${esc(e.noteText)}</div>` : ''}
+    </div>`;
+  }).join('') : '<div class="empty">За этот день записей нет. Заполните форму слева и сохраните запись.</div>';
+}
+
+async function loadAppData() {
+  const [foodsData, medsData, diaryData] = await Promise.all([
+    api('/foods'),
+    api('/medications'),
+    api(`/diary${$('day').value ? `?day=${encodeURIComponent($('day').value)}` : ''}`),
+  ]);
+  products = Array.isArray(foodsData) ? foodsData : [];
+  medications = Array.isArray(medsData) ? medsData : [];
+  entries = Array.isArray(diaryData) ? diaryData.map(normalizeEntry) : [];
+  renderProducts();
+  renderMedications();
+  renderCart();
+  renderList();
+}
+
+async function loadDiary() {
+  const day = $('day').value;
+  try {
+    const qs = day ? `?day=${encodeURIComponent(day)}` : '';
+    const rows = await api(`/diary${qs}`);
+    entries = Array.isArray(rows) ? rows.map(normalizeEntry) : [];
+    renderList();
+  } catch (err) {
+    toast(`Дневник: ${err.message}`);
+  }
+}
+
+async function saveCoefficients() {
+  if (!token) return;
+  const carb_per_xe_g = parseFloat($('cpx').value);
+  const insulin_per_xe = parseFloat($('ipx').value);
+  if (!(carb_per_xe_g > 0) || Number.isNaN(insulin_per_xe)) return;
+  try {
+    await api('/users/me/coefficients', {
+      method: 'PATCH',
+      body: JSON.stringify({ carb_per_xe_g, insulin_per_xe }),
+    });
+    toast('Коэффициенты сохранены');
+  } catch (err) {
+    toast(`Ошибка коэффициентов: ${err.message}`);
+  }
+}
+
+$('tabLogin').onclick = () => {
+  $('tabLogin').classList.add('on');
+  $('tabRegister').classList.remove('on');
+  $('loginForm').classList.remove('hide');
+  $('registerForm').classList.add('hide');
+};
+
+$('tabRegister').onclick = () => {
+  $('tabRegister').classList.add('on');
+  $('tabLogin').classList.remove('on');
+  $('registerForm').classList.remove('hide');
+  $('loginForm').classList.add('hide');
+};
+
+$('loginForm').onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    const data = await api('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: $('loginEmail').value.trim(),
+        password: $('loginPass').value,
+      }),
+    });
+    setToken(data.access_token);
+    showAppScreen(data.user);
+    await loadAppData();
+    toast('Вход выполнен');
+  } catch (err) {
+    toast(`Ошибка входа: ${err.message}`);
+  }
+};
+
+$('registerForm').onsubmit = async ev => {
+  ev.preventDefault();
+  try {
+    const data = await api('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        full_name: $('regName').value.trim(),
+        email: $('regEmail').value.trim(),
+        password: $('regPass').value,
+      }),
+    });
+    setToken(data.access_token);
+    showAppScreen(data.user);
+    await loadAppData();
+    toast('Аккаунт создан');
+  } catch (err) {
+    toast(`Ошибка регистрации: ${err.message}`);
+  }
+};
+
+$('logoutBtn').onclick = () => logout(true);
+
+$('items').addEventListener('click', e => {
+  const b = e.target.closest('.x');
+  if (b) {
+    cart.splice(+b.dataset.i, 1);
+    renderCart();
+  }
+});
+
+$('addBtn').onclick = () => {
+  const foodId = Number($('prod').value);
+  const g = parseFloat($('grams').value);
+  const found = products.find(p => Number(p.food_id) === foodId);
+  if (!foodId || !found || !(g > 0)) return toast('Выберите продукт и укажите граммы');
+  cart.push({ food_id: foodId, name: found.name, g });
+  $('grams').value = '';
+  $('prod').value = '';
+  renderCart();
+};
+
+$('cpx').oninput = $('ipx').oninput = () => {
+  renderCart();
+  clearTimeout(coeffTimer);
+  coeffTimer = setTimeout(saveCoefficients, 400);
+};
+
+$('lo').oninput = $('hi').oninput = renderList;
+$('day').onchange = () => loadDiary();
+$('grams').addEventListener('keydown', e => { if (e.key === 'Enter') $('addBtn').click(); });
+
+$('save').onclick = async () => {
+  const glu = $('glu').value === '' ? null : parseFloat($('glu').value);
+  const medId = $('med').value ? Number($('med').value) : null;
+  const dose = $('medDose').value === '' ? null : parseFloat($('medDose').value);
+  const noteText = $('note').value.trim() || null;
+
+  if (!$('dt').value) return toast('Укажите дату и время');
+  if (!cart.length && glu === null && !(medId && dose > 0) && !noteText) {
+    return toast('Добавьте продукт, глюкозу, дозу или заметку');
+  }
+
+  const payload = {
+    meal_type: $('meal').value,
+    eaten_at: new Date($('dt').value).toISOString(),
+    items: cart.map(c => ({ food_id: c.food_id, amount_g: c.g })),
+    glucose_mmol: glu,
+    medication_id: medId,
+    dose: dose,
+    note_text: noteText,
+  };
+
+  try {
+    await api('/diary-entry', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    $('day').value = $('dt').value.slice(0, 10);
+    cart = [];
+    $('glu').value = '';
+    $('medDose').value = '';
+    $('med').value = '';
+    $('note').value = '';
+    renderCart();
+    await loadDiary();
+    toast('Запись сохранена');
+  } catch (err) {
+    toast(`Ошибка сохранения: ${err.message}`);
+  }
+};
+
+$('paddBtn').onclick = async () => {
+  const name = $('pname').value.trim();
+  const carb = parseFloat($('pcarb').value);
+  if (!name || Number.isNaN(carb) || carb < 0) return toast('Укажите название и углеводы');
+  if (products.some(p => p.name.toLowerCase() === name.toLowerCase())) return toast('Такой продукт уже есть');
+  try {
+    await api('/foods', {
+      method: 'POST',
+      body: JSON.stringify({ name, category: null, carbs_per_100g: carb }),
+    });
+    $('pname').value = '';
+    $('pcarb').value = '';
+    products = await api('/foods');
+    renderProducts();
+    renderCart();
+    toast('Продукт добавлен');
+  } catch (err) {
+    toast(`Ошибка продукта: ${err.message}`);
+  }
+};
+
+document.querySelector('#appNav').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  document.querySelectorAll('#appNav button').forEach(x => x.classList.toggle('on', x === b));
+  ['diary', 'products', 'settings'].forEach(id => $(id).classList.toggle('hide', id !== b.dataset.tab));
+});
+
+const now = new Date();
+const pad = n => String(n).padStart(2, '0');
+const localIsoDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const localIsoDt = `${localIsoDate}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+$('dt').value = localIsoDt;
+$('day').value = localIsoDate;
+
+(async () => {
+  if (!token) {
+    showAuthScreen();
+    return;
+  }
+  try {
+    const me = await api('/auth/me');
+    showAppScreen(me);
+    await loadAppData();
+  } catch (_) {
+    logout(false);
+  }
+})();
+</script>
+</body>
+</html>
