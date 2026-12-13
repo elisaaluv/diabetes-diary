@@ -1,5 +1,6 @@
 import os
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import bcrypt
 import jwt
@@ -14,9 +15,16 @@ from pydantic import BaseModel
 
 app = FastAPI(title="Diabetes Diary API")
 
+raw_origins = os.getenv("CORS_ORIGINS", "").strip()
+allowed_origins = (
+    [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
+    if raw_origins
+    else ["*"]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -96,6 +104,37 @@ def get_current_user(authorization: str | None = Header(default=None)):
     if not user:
         raise HTTPException(status_code=401, detail="Пользователь не найден")
     return user
+
+
+def _resolve_timezone(tz: str | None) -> ZoneInfo | timezone | None:
+    if not tz:
+        return None
+    try:
+        return ZoneInfo(tz.strip())
+    except ZoneInfoNotFoundError:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Некорректный часовой пояс: {tz}",
+        )
+
+
+def _matches_target_day(dt_val, target_day: date, target_tz: ZoneInfo | timezone | None) -> bool:
+    if dt_val is None:
+        return False
+
+    if isinstance(dt_val, datetime):
+        dt = dt_val
+        if target_tz is not None:
+            if dt.tzinfo is None:
+                # Наивное время из БД считаем UTC, если не указан иной пояс
+                dt = dt.replace(tzinfo=timezone.utc)
+            dt = dt.astimezone(target_tz)
+        return dt.date() == target_day
+
+    if isinstance(dt_val, date):
+        return dt_val == target_day
+
+    return str(dt_val).startswith(target_day.isoformat())
 
 
 # --- 2. Pydantic-модели ---
@@ -226,6 +265,12 @@ def update_my_coefficients(
     coeffs: UserCoefficientsUpdate,
     current_user=Depends(get_current_user),
 ):
+    if coeffs.carb_per_xe_g <= 0 or coeffs.insulin_per_xe <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="Коэффициенты должны быть больше нуля",
+        )
+
     user_id = current_user["user_id"]
     try:
         with get_conn() as conn:
@@ -279,6 +324,13 @@ def get_foods(_user=Depends(get_current_user)):
 
 @app.post("/foods")
 def create_food(food: FoodCreate, _user=Depends(get_current_user)):
+    name_clean = food.name.strip()
+    if not name_clean:
+        raise HTTPException(status_code=400, detail="Укажите название продукта")
+    if food.carbs_per_100g < 0:
+        raise HTTPException(status_code=400, detail="Углеводы на 100 г не могут быть отрицательными")
+
+    category_clean = food.category.strip() if food.category and food.category.strip() else None
     try:
         with get_conn() as conn:
             with conn.cursor() as cur:
@@ -288,7 +340,7 @@ def create_food(food: FoodCreate, _user=Depends(get_current_user)):
                     VALUES (%s, %s, %s)
                     RETURNING food_id, name, category, carbs_per_100g;
                     """,
-                    (food.name.strip(), food.category, food.carbs_per_100g),
+                    (name_clean, category_clean, food.carbs_per_100g),
                 )
                 created = cur.fetchone()
             conn.commit()
@@ -315,8 +367,14 @@ def get_medications(_user=Depends(get_current_user)):
 
 
 @app.get("/diary")
-def get_diary(day: date | None = None, current_user=Depends(get_current_user)):
+def get_diary(
+    day: date | None = None,
+    tz: str | None = None,
+    current_user=Depends(get_current_user),
+):
     user_id = current_user["user_id"]
+    target_tz = _resolve_timezone(tz)
+
     try:
         with get_conn() as conn:
             with conn.cursor() as cur:
@@ -332,19 +390,16 @@ def get_diary(day: date | None = None, current_user=Depends(get_current_user)):
                 rows = cur.fetchall()
 
         if day is not None:
-            day_str = day.isoformat()
             filtered = []
             for row in rows:
                 dt_val = row.get("eaten_at") or row.get("event_time") or row.get("Дата")
-                if dt_val is not None:
-                    if hasattr(dt_val, "date"):
-                        if dt_val.date() == day:
-                            filtered.append(row)
-                    elif str(dt_val).startswith(day_str):
-                        filtered.append(row)
+                if _matches_target_day(dt_val, day, target_tz):
+                    filtered.append(row)
             return filtered
 
         return rows
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка чтения дневника: {e}")
 
