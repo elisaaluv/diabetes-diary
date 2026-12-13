@@ -99,8 +99,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 
     <form id="registerForm" class="hide">
       <h2>Создать аккаунт</h2>
-      <div class="field"><label for="regName">Имя</label><input id="regName" type="text" required placeholder="Анна"></div>
-      <div class="field"><label for="regEmail">Email</label><input id="regEmail" type="email" required placeholder="anna@example.com"></div>
+      <div class="field"><label for="regName">Имя</label><input id="regName" type="text" required placeholder="Егор"></div>
+      <div class="field"><label for="regEmail">Email</label><input id="regEmail" type="email" required placeholder="egor@example.com"></div>
       <div class="field"><label for="regPass">Пароль (от 4 символов)</label><input id="regPass" type="password" minlength="4" required placeholder="••••••••"></div>
       <div class="right"><button class="btn pri" type="submit">Зарегистрироваться</button></div>
     </form>
@@ -175,7 +175,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 <div class="toast" id="toast" role="status"></div>
 
 <script>
-const API_BASE = 'http://127.0.0.1:8000';
+const API_BASE = 'https://diabetes-diary.onrender.com';
 const TOKEN_KEY = 'diabetes_access_token';
 
 const $ = id => document.getElementById(id);
