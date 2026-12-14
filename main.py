@@ -518,37 +518,14 @@ def create_diary_entry(entry: DiaryEntryCreate, current_user=Depends(get_current
 
                 created_note = None
                 if entry.note_text and entry.note_text.strip():
-                    clean_note = entry.note_text.strip()
                     cur.execute(
                         """
-                        SELECT note_id
-                        FROM note
-                        WHERE user_id = %s AND created_at = %s
-                        ORDER BY note_id DESC
-                        LIMIT 1;
+                        INSERT INTO note (user_id, created_at, text)
+                        VALUES (%s, %s, %s)
+                        RETURNING note_id, user_id, created_at, text;
                         """,
-                        (user_id, event_dt),
+                        (user_id, event_dt, entry.note_text.strip()),
                     )
-                    existing_note = cur.fetchone()
-                    if existing_note:
-                        cur.execute(
-                            """
-                            UPDATE note
-                            SET text = %s
-                            WHERE note_id = %s
-                            RETURNING note_id, user_id, created_at, text;
-                            """,
-                            (clean_note, existing_note["note_id"]),
-                        )
-                    else:
-                        cur.execute(
-                            """
-                            INSERT INTO note (user_id, created_at, text)
-                            VALUES (%s, %s, %s)
-                            RETURNING note_id, user_id, created_at, text;
-                            """,
-                            (user_id, event_dt, clean_note),
-                        )
                     created_note = cur.fetchone()
 
             conn.commit()
