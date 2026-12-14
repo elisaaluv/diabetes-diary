@@ -126,15 +126,30 @@ def _matches_target_day(dt_val, target_day: date, target_tz: ZoneInfo | timezone
         dt = dt_val
         if target_tz is not None:
             if dt.tzinfo is None:
-                # Наивное время из БД считаем UTC, если не указан иной пояс
-                dt = dt.replace(tzinfo=timezone.utc)
-            dt = dt.astimezone(target_tz)
+                dt = dt.replace(tzinfo=target_tz)
+            else:
+                dt = dt.astimezone(target_tz)
         return dt.date() == target_day
 
     if isinstance(dt_val, date):
         return dt_val == target_day
 
     return str(dt_val).startswith(target_day.isoformat())
+
+
+def _normalize_event_dt(dt_val: datetime | None, tz_name: str | None = None) -> datetime:
+    if dt_val is None:
+        target_tz = _resolve_timezone(tz_name)
+        now_dt = datetime.now(target_tz) if target_tz else datetime.now()
+        return now_dt.replace(tzinfo=None)
+
+    if dt_val.tzinfo is not None:
+        target_tz = _resolve_timezone(tz_name)
+        if target_tz is not None:
+            return dt_val.astimezone(target_tz).replace(tzinfo=None)
+        return dt_val.astimezone(timezone.utc).replace(tzinfo=None)
+
+    return dt_val
 
 
 # --- 2. Pydantic-модели ---
@@ -172,6 +187,7 @@ class MealFoodItem(BaseModel):
 class DiaryEntryCreate(BaseModel):
     meal_type: str = "Завтрак"
     eaten_at: datetime | None = None
+    tz: str | None = None
     items: list[MealFoodItem] = []
     glucose_mmol: float | None = None
     medication_id: int | None = None
@@ -447,6 +463,8 @@ def get_daily_summary(current_user=Depends(get_current_user)):
 @app.post("/diary-entry")
 def create_diary_entry(entry: DiaryEntryCreate, current_user=Depends(get_current_user)):
     user_id = current_user["user_id"]
+    event_dt = _normalize_event_dt(entry.eaten_at, entry.tz)
+
     try:
         with get_conn() as conn:
             with conn.cursor() as cur:
@@ -457,10 +475,10 @@ def create_diary_entry(entry: DiaryEntryCreate, current_user=Depends(get_current
                     cur.execute(
                         """
                         INSERT INTO meal (user_id, eaten_at, meal_type)
-                        VALUES (%s, COALESCE(%s, CURRENT_TIMESTAMP), %s)
+                        VALUES (%s, %s, %s)
                         RETURNING meal_id, user_id, eaten_at, meal_type;
                         """,
-                        (user_id, entry.eaten_at, entry.meal_type),
+                        (user_id, event_dt, entry.meal_type),
                     )
                     created_meal = cur.fetchone()
                     meal_id = created_meal["meal_id"]
@@ -479,10 +497,10 @@ def create_diary_entry(entry: DiaryEntryCreate, current_user=Depends(get_current
                     cur.execute(
                         """
                         INSERT INTO glucose_measurement (user_id, meal_id, measured_at, value_mmol)
-                        VALUES (%s, %s, COALESCE(%s, CURRENT_TIMESTAMP), %s)
+                        VALUES (%s, %s, %s, %s)
                         RETURNING measurement_id, user_id, meal_id, measured_at, value_mmol;
                         """,
-                        (user_id, meal_id, entry.eaten_at, entry.glucose_mmol),
+                        (user_id, meal_id, event_dt, entry.glucose_mmol),
                     )
                     created_glucose = cur.fetchone()
 
@@ -491,10 +509,10 @@ def create_diary_entry(entry: DiaryEntryCreate, current_user=Depends(get_current
                     cur.execute(
                         """
                         INSERT INTO medication_intake (user_id, medication_id, meal_id, taken_at, dose)
-                        VALUES (%s, %s, %s, COALESCE(%s, CURRENT_TIMESTAMP), %s)
+                        VALUES (%s, %s, %s, %s, %s)
                         RETURNING intake_id, user_id, medication_id, meal_id, taken_at, dose;
                         """,
-                        (user_id, entry.medication_id, meal_id, entry.eaten_at, entry.dose),
+                        (user_id, entry.medication_id, meal_id, event_dt, entry.dose),
                     )
                     created_intake = cur.fetchone()
 
@@ -503,10 +521,10 @@ def create_diary_entry(entry: DiaryEntryCreate, current_user=Depends(get_current
                     cur.execute(
                         """
                         INSERT INTO note (user_id, created_at, text)
-                        VALUES (%s, COALESCE(%s, CURRENT_TIMESTAMP), %s)
+                        VALUES (%s, %s, %s)
                         RETURNING note_id, user_id, created_at, text;
                         """,
-                        (user_id, entry.eaten_at, entry.note_text.strip()),
+                        (user_id, event_dt, entry.note_text.strip()),
                     )
                     created_note = cur.fetchone()
 
@@ -523,5 +541,7 @@ def create_diary_entry(entry: DiaryEntryCreate, current_user=Depends(get_current
             status_code=400,
             detail="Неверный food_id или medication_id",
         )
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка сохранения записи: {e}")
