@@ -138,6 +138,7 @@ def _matches_target_day(dt_val, target_day: date, target_tz: ZoneInfo | timezone
 
 
 def _normalize_event_dt(dt_val: datetime | None, tz_name: str | None = None) -> datetime:
+    now_real = datetime.now(timezone.utc)
     if dt_val is None:
         target_tz = _resolve_timezone(tz_name)
         now_dt = datetime.now(target_tz) if target_tz else datetime.now()
@@ -146,10 +147,16 @@ def _normalize_event_dt(dt_val: datetime | None, tz_name: str | None = None) -> 
     if dt_val.tzinfo is not None:
         target_tz = _resolve_timezone(tz_name)
         if target_tz is not None:
-            return dt_val.astimezone(target_tz).replace(tzinfo=None)
-        return dt_val.astimezone(timezone.utc).replace(tzinfo=None)
+            dt_clean = dt_val.astimezone(target_tz).replace(tzinfo=None)
+        else:
+            dt_clean = dt_val.astimezone(timezone.utc).replace(tzinfo=None)
+    else:
+        dt_clean = dt_val
 
-    return dt_val
+    if dt_clean.second == 0 and dt_clean.microsecond == 0:
+        dt_clean = dt_clean.replace(second=now_real.second, microsecond=now_real.microsecond)
+
+    return dt_clean
 
 
 # --- 2. Pydantic-модели ---
